@@ -16,7 +16,7 @@ export async function completeProfileAction(data: any) {
       gingerPassword,
       softwarePassword
     } = data;
-    
+
     let currentGingerPassword = gingerPassword;
     const gingerEmail = data.gingerEmail?.toLowerCase();
 
@@ -76,7 +76,7 @@ export async function completeProfileAction(data: any) {
             body: JSON.stringify({ email: gingerEmail, password: attemptPassword }),
           });
           gingerDataEmail = await gingerResEmail.json().catch(() => ({}));
-          
+
           if (!gingerResEmail.ok || !gingerDataEmail?.credential?.access_token) {
             return { success: false, error: "Invalid Bitmappro Email or Password. Please check your credentials." };
           }
@@ -84,8 +84,8 @@ export async function completeProfileAction(data: any) {
           return { success: false, error: "Invalid Bitmappro Email or Password. Please check your credentials." };
         }
       }
-      
-      // Ensure we use the successful password for the update request later
+
+      // Ensure we use the successful password when saving to the database
       currentGingerPassword = attemptPassword;
 
       // Check if the provided username exists somewhere in the response data.
@@ -137,29 +137,8 @@ export async function completeProfileAction(data: any) {
         return { success: false, error: "Incorrect Labeler Software Password." };
       }
 
-      // Generate a new random password
-      const newRandomPassword = Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-8);
-
-      // Update the password in Bitmappro
-      const updatePasswordRes = await fetch(`${GINGER_BASE}/bac/user/password/update`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${gingerDataEmail.credential.access_token}`
-        },
-        body: JSON.stringify({
-          old_password: currentGingerPassword,
-          new_password: newRandomPassword
-        }),
-      });
-
-      if (!updatePasswordRes.ok) {
-        console.error("Failed to update Bitmappro password:", await updatePasswordRes.text().catch(() => ""));
-        return { success: false, error: "Failed to update your Bitmappro password. Please try again." };
-      }
-
-      // Update gingerPassword to the new one so it saves in the database
-      finalGingerPassword = newRandomPassword;
+      // Save the verified Bitmappro password without rotating it
+      finalGingerPassword = currentGingerPassword;
 
     } catch (err) {
       console.error("Ginger verification failed:", err);
